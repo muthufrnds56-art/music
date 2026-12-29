@@ -36,13 +36,13 @@ function PhaseOneStatus() {
                 <Play size={18} fill="currentColor" />
                 View Landing
               </Link>
-              <a
-                href="http://localhost:5000/api/health"
+              <Link
+                to="/landing"
                 className="inline-flex items-center gap-2 rounded-full border border-white/15 px-5 py-3 font-semibold text-ink transition hover:border-white/35"
               >
                 <Radio size={18} />
-                API Health
-              </a>
+                Explore Overview
+              </Link>
             </div>
           </div>
           <div className="rounded-[2rem] border border-white/10 bg-panel/80 p-6 shadow-glow backdrop-blur">
