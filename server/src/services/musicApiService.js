@@ -1,4 +1,4 @@
-const itunesBaseUrl = "https://itunes.apple.com";
+const itunesBaseUrl = process.env.MUSIC_API_BASE_URL || "https://itunes.apple.com";
 
 const languageTerms = {
   Kannada: "kannada",
@@ -49,7 +49,21 @@ async function fetchItunesSearch(term, options = {}) {
     explicit: "No"
   });
 
-  const response = await fetch(`${itunesBaseUrl}/search?${params.toString()}`);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  let response;
+
+  try {
+    response = await fetch(`${itunesBaseUrl}/search?${params.toString()}`, { signal: controller.signal });
+  } catch (error) {
+    if (error.name === "AbortError") {
+      throw new Error("Music provider request timed out");
+    }
+
+    throw new Error(`Music provider is unavailable: ${error.message}`);
+  } finally {
+    clearTimeout(timeout);
+  }
 
   if (!response.ok) {
     throw new Error(`iTunes Search API failed with status ${response.status}`);
@@ -80,14 +94,22 @@ export async function searchSongs(query, options = {}) {
 }
 
 export async function getTrendingSongs(options = {}) {
-  const tracks = await Promise.all([
+  const results = await Promise.allSettled([
     fetchItunesSearch("bollywood hits", { ...options, limit: 12 }),
     fetchItunesSearch("kannada hits", { ...options, limit: 8 }),
     fetchItunesSearch("telugu hits", { ...options, limit: 8 }),
     fetchItunesSearch("english pop", { ...options, limit: 8 })
   ]);
 
-  return uniqueTracks(tracks.flat())
+  const tracks = results
+    .filter((result) => result.status === "fulfilled")
+    .flatMap((result) => result.value);
+
+  if (!tracks.length) {
+    throw new Error("Music provider returned no songs. Please try again.");
+  }
+
+  return uniqueTracks(tracks)
     .slice(0, options.limit || 24)
     .map((track) => mapItunesTrack(track));
 }

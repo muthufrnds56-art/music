@@ -1,0 +1,37 @@
+services:
+
+  mongodb:
+    image: mongo:7
+    container_name: muisc-mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+
+  backend:
+    build:
+      context: ./server
+    container_name: muisc-backend
+    restart: unless-stopped
+    ports:
+      - "5001:5000"
+    env_file:
+      - ./server/.env
+    depends_on:
+      - mongodb
+
+  frontend:
+    build:
+      context: ./client
+    container_name: muisc-frontend
+    restart: unless-stopped
+    environment:
+      VITE_API_BASE_URL: http://localhost:5001/api
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+
+volumes:
+  mongodb_data:

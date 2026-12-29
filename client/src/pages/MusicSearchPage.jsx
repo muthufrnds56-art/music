@@ -370,18 +370,6 @@ export default function MusicSearchPage() {
     }
   }, [volume]);
 
-  useEffect(() => {
-    if (!currentSong || !audioRef.current) {
-      return;
-    }
-
-    audioRef.current.load();
-
-    if (isPlaying) {
-      audioRef.current.play().catch(() => setIsPlaying(false));
-    }
-  }, [currentSong]);
-
   function showToast(message) {
     setToast(message);
     window.setTimeout(() => setToast(""), 1800);
@@ -391,15 +379,33 @@ export default function MusicSearchPage() {
     setRecentlyPlayed((previous) => [song, ...previous.filter((item) => item.externalId !== song.externalId)].slice(0, 30));
   }
 
+  function playSong(song) {
+    if (!song?.audioUrl || !audioRef.current) {
+      setIsPlaying(false);
+      showToast("This song preview is unavailable");
+      return;
+    }
+
+    const audio = audioRef.current;
+    setCurrentSong(song);
+    setIsPlaying(true);
+    setError("");
+    rememberSong(song);
+    audio.src = song.audioUrl;
+    audio.load();
+    audio.play().catch(() => {
+      setIsPlaying(false);
+      showToast("Playback was blocked. Use the song link below to open it in Apple Music.");
+    });
+  }
+
   function togglePlay(song = currentSong) {
     if (!song || !audioRef.current) {
       return;
     }
 
     if (currentSong?.externalId !== song.externalId) {
-      setCurrentSong(song);
-      setIsPlaying(true);
-      rememberSong(song);
+      playSong(song);
       return;
     }
 
@@ -421,9 +427,7 @@ export default function MusicSearchPage() {
 
     const nextIndex = currentIndex === -1 ? 0 : (currentIndex + offset + songs.length) % songs.length;
     const nextSong = songs[nextIndex];
-    setCurrentSong(nextSong);
-    setIsPlaying(true);
-    rememberSong(nextSong);
+    playSong(nextSong);
   }
 
   function shufflePlay() {
@@ -432,9 +436,7 @@ export default function MusicSearchPage() {
     }
 
     const randomSong = songs[Math.floor(Math.random() * songs.length)];
-    setCurrentSong(randomSong);
-    setIsPlaying(true);
-    rememberSong(randomSong);
+    playSong(randomSong);
   }
 
   function toggleFavorite(song) {
@@ -623,6 +625,10 @@ export default function MusicSearchPage() {
         src={currentSong?.audioUrl}
         onPlay={() => setIsPlaying(true)}
         onPause={() => setIsPlaying(false)}
+        onError={() => {
+          setIsPlaying(false);
+          setError("This preview could not be played. Open the official song link below to listen.");
+        }}
         onEnded={() => playByOffset(1)}
         onTimeUpdate={(event) => {
           const audio = event.currentTarget;
@@ -676,7 +682,7 @@ export default function MusicSearchPage() {
               <p className="truncate text-sm text-muted">{currentSong?.artist || "AudioVault"}</p>
               {currentSong?.sourceUrl && (
                 <a href={currentSong.sourceUrl} target="_blank" rel="noreferrer" className="text-xs text-emerald-400 hover:text-white">
-                  Preview courtesy of iTunes
+                  Open official song link
                 </a>
               )}
             </div>
